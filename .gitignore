@@ -1,0 +1,9 @@
+# secrets - never upload
+Secret_Wifi_password.h
+secrets_local.py
+old Code/
+
+# data and generated files
+*.csv
+*.db
+__pycache__/

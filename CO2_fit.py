@@ -6,6 +6,7 @@ import matplotlib.dates as mdates
 from scipy.optimize import curve_fit
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
+plt.rcParams.update({'font.size': 14})
 
 #which day to look at
 DAY = '2026-12-06'
@@ -58,11 +59,11 @@ print(f'Half-life         = {half_life:.1f} minutes')
 print(f'R²                = {r2:.3f}')
 
 #plot the data with the fitted curve on top
-fig, ax = plt.subplots(figsize = (8, 4))
+fig, ax = plt.subplots(figsize = (10, 5.5))
 ax.scatter(seg['t_min'], C, s = 8, label = 'measured eCO₂')
 ax.plot(t, pred, color = 'red', linewidth = 2,
         label = f'first-order fit: k = {k:.4f} min⁻¹, R² = {r2:.3f}')
-ax.axhline(Css, color = 'grey', linestyle = '--', label = f'fitted steady level ({Css:.0f} ppm)')   # CHANGED
+ax.axhline(Css, color = 'grey', linestyle = '--', label = 'outdoor level (400 ppm, lower limit of fit)')
 ax.set_xlabel('Minutes after the peak')
 ax.set_ylabel('eCO₂ (ppm)')
 ax.set_title('CO₂ decay with the window shut')
@@ -73,3 +74,29 @@ plt.show()
 
 night = df[(df['time'] >= '2026-12-08 02:00') & (df['time'] <= '2026-12-08 06:00')]
 print('Window open, asleep, 02:00-06:00: mean eCO2 =', round(night['eCO2_ppm'].mean()), 'ppm')
+
+before = df[(df['time'] >= '2026-12-08 00:00') & (df['time'] < '2026-12-08 01:14')]
+after  = df[(df['time'] >= '2026-12-08 02:00') & (df['time'] <= '2026-12-08 06:00')]
+
+for name, part in [('Window shut, 00:00-01:14', before), ('Window open, 02:00-06:00', after)]:
+    print(f"{name}: eCO2 {part['eCO2_ppm'].mean():.0f} ppm, "
+          f"temp {part['temp_C'].mean():.1f} °C, humidity {part['humidity_pct'].mean():.0f} %")
+
+labels = ['Window shut', 'Window open']
+panels = [('eCO2_ppm', 'eCO₂ (ppm)'), ('temp_C', 'Temperature (°C)'), ('humidity_pct', 'Humidity (%)')]
+limits = [1000, 25, 60]
+colours = ['#D55E00', '#0072B2']   #colour-blind safe: vermillion and blue
+
+fig, axes = plt.subplots(1, 3, figsize = (12, 4.5))
+for ax, (col, title), limit in zip(axes, panels, limits):
+    values = [before[col].mean(), after[col].mean()]
+    bars = ax.bar(labels, values, color = colours)
+    for bar, v in zip(bars, values):
+        ax.text(bar.get_x() + bar.get_width() / 2, v, f'{v:.0f}', ha = 'center', va = 'bottom')
+        ax.axhline(limit, color = 'black', linestyle = '--', linewidth = 1)
+    ax.set_title(title)
+    ax.set_ylim(0, max(max(values), limit) * 1.2) 
+fig.suptitle('Opening the window: better air, but a colder room')
+plt.tight_layout()
+plt.savefig('graph_window_tradeoff.png', dpi = 150)
+plt.show()

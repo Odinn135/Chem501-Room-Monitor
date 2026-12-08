@@ -7,6 +7,8 @@ import math
 import numpy as np
 from secrets_local import SCRIPT_ID, KEY
 
+plt.rcParams.update({'font.size': 14})
+
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 TEMP_OFFSET = 4.6
@@ -72,16 +74,16 @@ plt.tight_layout()
 plt.savefig('graph_temperature.png', dpi = 150)
 #plt.show()
 
-#which room to plot, and a colour for each eCO2 accuracy level (red = least trustworthy, green = best)
+#which room to plot, and a colour for each eCO2 accuracy level (changed for colour blind accessability)
 ROOM = 'roomA'
-ACC_COLOURS = {0: '#d62728', 1: '#ff7f0e', 2: '#bcbd22', 3: '#2ca02c'}
+ACC_COLOURS = {0: '#D55E00', 1: '#E69F00', 2: '#56B4E9', 3: '#0072B2'}   # Okabe-Ito: colour-blind safe
 READINGS = [('temp_C', 'Temperature (°C)', 25),
             ('humidity_pct', 'Humidity (%)', 60),
             ('eCO2_ppm', 'eCO₂ (ppm)', 1000)]
 
 #settings for the per-day graphs
 ROOM = 'roomA'
-ACC_COLOURS = {0: '#d62728', 1: '#ff7f0e', 2: '#bcbd22', 3: '#2ca02c'}
+ACC_COLOURS = {0: '#D55E00', 1: '#E69F00', 2: '#56B4E9', 3: '#0072B2'}   # Okabe-Ito: colour-blind safe
 READINGS = [('temp_C', 'Temperature (°C)', 25),
             ('humidity_pct', 'Humidity (%)', 60),
             ('eCO2_ppm', 'eCO₂ (ppm)', 1000)]
@@ -194,4 +196,36 @@ summary = pd.read_sql("""
     ORDER BY device_id, day
 """, con)
 print(summary.to_string(index = False))
+
+#bar chart of the SQL summary: % of measured time over 1000 ppm each day
+summary['day'] = pd.to_datetime(summary['day'])
+summary = summary[summary['day'] != '2026-12-03']   #leave out the frozen-sensor day
+
+#days with under 6 hours of trustworthy data get a lighter bar
+full_colour = '#0072B2'      #dark blue (colour-blind safe)
+light_colour = '#9ECAE1'     #light blue
+colours = [full_colour if m >= 360 else light_colour for m in summary['minutes_logged']]
+
+fig, ax = plt.subplots(figsize = (12, 5))
+bars = ax.bar(summary['day'].dt.strftime('%a %d %b'), summary['pct_over_1000ppm'], color = colours)
+
+#write the % on top of each bar
+for bar, pct in zip(bars, summary['pct_over_1000ppm']):
+    ax.text(bar.get_x() + bar.get_width() / 2, pct + 1, f'{pct:.0f}%',
+            ha = 'center', fontsize = 11)
+
+ax.set_ylabel('% of measured time over 1000 ppm')
+ax.set_title('How often was the room too stuffy? (from the SQL database)')
+ax.set_ylim(0, 100)
+plt.xticks(rotation = 45, ha = 'right')
+
+#key explaining the two colours
+from matplotlib.patches import Patch
+ax.legend(handles = [Patch(color = full_colour, label = '6+ hours of data'),
+                     Patch(color = light_colour, label = 'under 6 hours of data')])
+
+plt.tight_layout()
+plt.savefig('graph_sql_daily_summary.png', dpi = 150)
+plt.show()
+
 con.close()

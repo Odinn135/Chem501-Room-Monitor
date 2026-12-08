@@ -236,7 +236,11 @@ void loop() {
   float tTrue = t - TEMP_OFFSET;
   float hTrue = min(100.0f, h * satVP(t) / satVP(tTrue));
 
-  checkLimit(tempLimit, tTrue);
-  checkLimit(humLimit, hTrue);
+  // skip temperature/humidity alerts for the first hour, while the board warms up
+  bool warmedUp = millis() > 60UL * 60UL * 1000UL;
+  if (warmedUp) {
+    checkLimit(tempLimit, tTrue);
+    checkLimit(humLimit, hTrue);
+  }
   if (acc >= 1) checkLimit(co2Limit, co2);
 }

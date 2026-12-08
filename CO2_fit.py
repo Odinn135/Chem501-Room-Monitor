@@ -27,8 +27,8 @@ plt.tight_layout()
 plt.show()
 
 #the drop to fit (fill in from the graph)
-START = '2026-12-06 18:35'   # CHANGED
-END   = '2026-12-06 23:55'   # CHANGED
+START = '2026-12-06 18:35'
+END   = '2026-12-06 23:55'
 
 #cut out just the drop
 seg = df[(df['time'] >= START) & (df['time'] <= END)].copy()
@@ -37,17 +37,17 @@ t = seg['t_min'].values
 C = seg['eCO2_ppm'].values
 
 #the first-order decay model, with the level it settles at (Css) found by the fit
-def decay(t, C0, k, Css):                          # CHANGED: Css added
-    return Css + (C0 - Css) * np.exp(-k * t)       # CHANGED: Css instead of C_OUT
+def decay(t, C0, k, Css): 
+    return Css + (C0 - Css) * np.exp(-k * t)
 
 #fit it: starting guesses for C0, k and Css
 params, cov = curve_fit(decay, t, C, p0 = [C[0], 0.005, 450],
-                        bounds = ([0, 0, 400], [10000, 1, 1500]))  # CHANGED: 3 guesses
-C0, k, Css = params                                            # CHANGED: 3 answers
+                        bounds = ([0, 0, 400], [10000, 1, 1500]))
+C0, k, Css = params
 k_err = np.sqrt(np.diag(cov))[1]
 
 #how good is the fit, and what does it mean
-pred = decay(t, C0, k, Css)                         # CHANGED: Css added
+pred = decay(t, C0, k, Css)                         
 r2 = 1 - np.sum((C - pred)**2) / np.sum((C - C.mean())**2)
 ach = k * 60
 half_life = np.log(2) / k

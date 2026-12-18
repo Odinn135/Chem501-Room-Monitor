@@ -15,7 +15,7 @@ plt.rcParams.update({'font.size': 14})
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 TEMP_OFFSET = 4.6 #subtraction from the temp values worked out using given thermometer
-DOWNLOAD = False #if this is true then new data is pulled from the google sheets and if false then it just uses what is saved in data.raw folder
+DOWNLOAD = False #if this is true then new data is pulled from the google sheets and if false then it just uses what is saved in data_raw.csv
 
 if DOWNLOAD:
     #same web app as the arduino code but if download then the whole thing is pulled from sheets 
@@ -23,7 +23,7 @@ if DOWNLOAD:
     raw = pd.read_csv(url) #pandas can read straight from the web link (very handy :) )
     raw.to_csv('data_raw.csv', index=False) #saves a copy and doesnt create a index since not needed
 else:
-    #if false then it just uses what is loaded already
+    #if false then it just uses what was saved last time
     raw = pd.read_csv('data_raw.csv')
 print('Loaded', len(raw), 'rows')
 
@@ -35,7 +35,7 @@ df['time'] = pd.to_datetime(df['time'], dayfirst = True)
 #remove duplicates
 df = df.drop_duplicates().sort_values(['device', 'time'])
 
-#Just ignore errors i dont like
+#turns columns to numbers and anything that isnt becomes a blank
 for col in ['temp_C', 'humidity_pct', 'eCO2_ppm', 'gas_accuracy']:
     df[col] = pd.to_numeric(df[col], errors = 'coerce')
 
@@ -45,7 +45,7 @@ df = df[(df['temp_C'] != 0) & (df['humidity_pct'] != 0)]
 df = df[df['temp_C'].between(-10, 50) & df['humidity_pct'].between(0, 100)]
 print('removed', before - len(df), 'bad rows')
 
-#magnus fomrula to work out the offset that the box might cause in humidity
+#magnus fomrula to work out how much water the air can actually hold at the temp and corrects humidity
 def sat_vp(T):
     return 6.112 * np.exp(17.62 * T / (243.12 + T))
 
@@ -57,9 +57,8 @@ df['temp_C'] = df['temp_raw'] - TEMP_OFFSET
 df['humidity_pct'] = (df['humidity_pct'] * sat_vp(df['temp_raw']) / sat_vp(df['temp_C'])).clip(upper = 100)
 
 
-#This marks the gaps in the data currently due to outages
-#this was fixed later after adding self repair in the actual aruino code after finding working out what caused crashes
-
+#This marks the gaps in the data due to outages (shows minutes since the last reading)
+#this was fixed later after adding self repair in the actual arduino code after finding and working out what caused crashes
 df['gap_min'] = df.groupby('device')['time'].diff().dt.total_seconds() / 60
 print('Gaps over 5 minutes:', (df['gap_min'] > 5).sum())
 
@@ -94,7 +93,7 @@ for col, label, limit in READINGS:
     fig, axes = plt.subplots(rows, cols, figsize = (16, 3 * rows), sharey = True)
     axes = axes.flatten() #turns the grid into a list of graphs
     
-    #zip the pairs
+    #pair each small graph with a day
     for ax, day in zip(axes, days):
         d = smoother[smoother['date'] == day]
 
@@ -104,7 +103,7 @@ for col, label, limit in READINGS:
                 part = d[d['gas_accuracy'] == acc]
                 ax.scatter(part['time'], part[col], s = 3, color = colour, label = f'accuracy {acc}')
         else:
-            #if the eCO2 isn't in it, it doesnt need to do it
+            #temperature and humidity get normal lines
             ax.plot(d['time'], d[col], linewidth = 1, label = label)
         
         ax.axhline(limit, color = 'black', linestyle = '--', linewidth = 0.8, label = f'limit ({limit})')
@@ -195,17 +194,16 @@ summary = summary[summary['day'] != '2026-12-03']   #leave out the frozen-sensor
 #days with under 6 hours of trustworthy data get a lighter bar
 full_blue = '#0072B2'      #dark blue (colour-blind safe) then lighter blue so clear to see difference
 lighter_blue = '#9ECAE1'     
-colours = [full_blue if m >= 360 else lighter_blue for m in summary['minutes_logged']]
 
-#cleaner colour code
 colours = []
+#picks dark or light colours for each day
 for minutes in summary['minutes_logged']:
     if minutes >= 360:
         colours.append(full_blue)
     else:
         colours.append(lighter_blue)
 
-#create a nice bar chart for the colours
+#create a nice bar chart for % of time over 1000ppm each day
 fig,ax = plt.subplots(figsize = (12,5))
 bars = ax.bar(summary['day'].dt.strftime('%a %d %b'), summary['pct_over_1000ppm'], color = colours)
 ax.bar_label(bars, fmt = '%.0f%%', fontsize = 11)

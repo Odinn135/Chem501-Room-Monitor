@@ -16,6 +16,11 @@ This is an arduino project that is aimed to create a functioning use for a senso
 4. Python downloads the data and cleans it using pandas whilst also correcting for the sensor self heating and being slightly incorrect.
 5. The python then also stores it using SQLite and plots it with matplotlib
 
+## Features
+- 4 self repair fail-safes plus the watchdog
+- Magnus humidity correction and a one hour warm up sequence
+- cleaning steps with two table SQL design and a kinetic fitting
+
 ## Noteworthy Files
 - `NEW_Project_Code/NEW_Project_Code.ino` — Arduino sketch
 - `google_sheets_script.gs` — receives readings and writes them to Google Sheets
@@ -27,6 +32,13 @@ This is an arduino project that is aimed to create a functioning use for a senso
 
 ## Setup
 Create `NEW_Project_Code/Secret_Wifi_Password.h` (Wi-Fi name, password, script ID, sheet key, ntfy topic) and `secrets_local.py` (script ID and key). These are not included for security.
+
+## Requirements
+1. Python modules and arduino libraries
+   - Arduino IDE libraries: WiFiNINA, ArduinoHttpClient, Arduino_BHY2Host, Adafruit SleepyDog
+   - Python: `pip install pandas numpy matplotlib scipy`
+   - A google account and a constant 2.4 GHz internet to connect the board to sheets along with the ntfy app on your phone
+3. Deploy app script through google sheets and link ntfy app id 
 
 ## Interesting findings
 - eCO₂ was above 1000 ppm for about 33% of calibrated time over 15 days (highest day: 80% on 23 Nov).

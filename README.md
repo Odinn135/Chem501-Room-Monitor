@@ -22,11 +22,14 @@ This is an arduino project that is aimed to create a functioning use for a senso
 - `CSV Import_Clean_SQL code.py` — download, clean, database and graphs
 - `Actual vs Recorded Readings.xlsx` — thermometer calibration of the self-heating offset
 - `graph_*.png` — output graphs
+- `CO2_fit.py` — first-order decay fit and the window open vs shut comparison
+- `data_clean.csv` — the cleaned readings, so the graphs can be reproduced
 
 ## Setup
 Create `NEW_Project_Code/Secret_Wifi_Password.h` (Wi-Fi name, password, script ID, sheet key, ntfy topic) and `secrets_local.py` (script ID and key). These are not included for security.
 
 ## Interesting findings
-- eCO₂ was above 1000 ppm for about 33% of calibrated time over 15 days (up to 63% on 6 Dec).
+- eCO₂ was above 1000 ppm for about 33% of calibrated time over 15 days (highest day: 80% on 23 Nov).
+- With the window shut, a first-order fit gave about 0.24 air changes per hour (half-life about 2.9 h).
 - Sensor self-heating offset: 4.58 ± 0.17 °C in the bedroom vs 2.40 ± 0.13 °C in a ventilated teaching room.
 - Real room temperature averaged 23.1 °C after correction.

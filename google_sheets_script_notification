@@ -1,0 +1,154 @@
+
+function doGet(e) {
+
+  const p = e.parameter;
+
+  // Check that the secret key is correct
+  if (p.key !== SHEET_KEY) {
+    return ContentService.createTextOutput('wrong key');
+  }
+
+  // Get the current date using UK time
+  const now = new Date();
+  const date = Utilities.formatDate(
+    now, 'Europe/London', 'yyyy-MM-dd'
+  );
+
+  // Generate the daily spreadsheet name
+  const filename = 'Bedroom_' + date;
+
+  // Find the Google Drive folder
+  const folder = DriveApp.getFolderById(FOLDER_ID);
+
+  // Prevent simultaneous requests creating duplicate files
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+
+    // Check whether today's spreadsheet exists
+    const files = folder.getFilesByName(filename);
+
+    let ss;
+    let sheet;
+
+    if (files.hasNext()) {
+
+      // Open today's existing spreadsheet
+      ss = SpreadsheetApp.openById(files.next().getId());
+      sheet = ss.getSheetByName(SHEET_NAME);
+
+    } else {
+
+      // Create a new spreadsheet for today
+      ss = SpreadsheetApp.create(filename);
+      ss.setSpreadsheetTimeZone('Europe/London');
+
+      // Move the spreadsheet into the correct folder
+      DriveApp.getFileById(ss.getId()).moveTo(folder);
+
+      // Set up the data tab
+      sheet = ss.getSheets()[0];
+      sheet.setName(SHEET_NAME);
+
+      // Add column headings
+      sheet.appendRow([
+        'time',
+        'device',
+        'temp_C',
+        'humidity_pct',
+        'eCO2_ppm',
+        'gas_accuracy'
+      ]);
+
+      sheet.setFrozenRows(1);
+      sheet.setColumnWidth(1, 180);
+
+      sheet.getRange('A:A').setNumberFormat(
+        'dd/MM/yyyy HH:mm:ss'
+      );
+    }
+
+    // Add the latest sensor readings
+    sheet.appendRow([
+      now,
+      p.device,
+      Number(p.temp),
+      Number(p.hum),
+      Number(p.co2),
+      Number(p.acc)
+    ]);
+
+    SpreadsheetApp.flush();
+    // Record the time of the last successful upload
+PropertiesService.getScriptProperties().setProperty(
+  'LAST_UPLOAD', String(Date.now())
+);
+
+    return ContentService.createTextOutput('ok');
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Email address for sensor notifications
+const ALERT_EMAIL = 
+// Maximum time without a reading (minutes)
+const TIMEOUT_MINUTES = 5;
+
+function checkSensorStatus() {
+
+  const properties = PropertiesService.getScriptProperties();
+
+  const lastUpload = Number(
+    properties.getProperty('LAST_UPLOAD')
+  );
+
+  const alertSent = properties.getProperty('ALERT_SENT');
+
+  // Wait until the first successful reading
+  if (!lastUpload) return;
+
+  // Calculate time since the last reading
+  const minutesOffline =
+    (Date.now() - lastUpload) / 60000;
+
+  const lastReading = Utilities.formatDate(
+    new Date(lastUpload),
+    'Europe/London',
+    'dd/MM/yyyy HH:mm:ss'
+  );
+
+  // Send an email if the sensor stops uploading
+  if (minutesOffline >= TIMEOUT_MINUTES) {
+
+    if (alertSent !== 'true') {
+
+      MailApp.sendEmail(
+        ALERT_EMAIL,
+        "WARNING: Bedroom sensor offline",
+        "Your bedroom sensor has stopped uploading data." +
+        "\n\nLast successful reading: " + lastReading +
+        "\nMinutes offline: " + minutesOffline.toFixed(1) +
+        "\n\nPlease check the Arduino, Wi-Fi and power supply."
+      );
+
+      properties.setProperty('ALERT_SENT', 'true');
+    }
+
+  } else {
+
+    // Send a notification when the sensor reconnects
+    if (alertSent === 'true') {
+
+      MailApp.sendEmail(
+        ALERT_EMAIL,
+        "Bedroom sensor back online",
+        "Your sensor has resumed recording data successfully."
+      );
+
+      properties.setProperty('ALERT_SENT', 'false');
+    }
+  }
+}

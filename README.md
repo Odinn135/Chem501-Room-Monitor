@@ -49,4 +49,5 @@ Create `NEW_Project_Code/Secret_Wifi_Password.h` (Wi-Fi name, password, script I
 ## Author Contribution Statement
 Group Members: Odinn Atherton and Joshua Oakes
 Both: Planned the project and chose the sensors, collected and discussed findings and when issues cam up with the board
-Odinn Atherton: Wrote Arduino Code, wrote python pandas cleaning code, set up App Scripts, ran individual thermometer offset, built SQlite database with a summary query, created graphs used in individual poster which are in the main folder
+Odinn Atherton: Wrote cleaned Arduino Code, wrote python pandas cleaning code, set up App Scripts, ran individual thermometer offset, built SQlite database with a summary query, created graphs used in individual poster which are in the main folder
+Josh Oakes: wrote Arduino code that ran with Odinn's being cleaner, created a notification alert on App Script, ran individual thermometer offset, built SQlite database with summary query, created graphs used in poster
